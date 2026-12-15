@@ -12,13 +12,15 @@ import {
   ShoppingBag,
   Truck,
 } from 'lucide-react';
-import { BusinessMode, OrderLine, Product, ProfileData, RipenessPref } from '../types';
+import { BusinessMode, OrderLine, Product, ProfileData, RipenessPref, UserRole } from '../types';
 import { FRESH_META } from '../data/initialData';
 import { fmtMoney, fmtShort, getDeliveryFeeForZone, getEffectivePrice } from '../utils/format';
 
 interface StandaloneStorefrontProps {
   mode: BusinessMode;
   profile: ProfileData;
+  canSwitchViews?: boolean;
+  onSwitchRole?: (role: UserRole) => void;
   onPlaceCustomerOrder: (payload: {
     clientId: string;
     customClientName?: string;
@@ -40,6 +42,8 @@ const RIPENESS_OPTS: RipenessPref[] = ['Firme / Verde', 'Al punto hoy', 'Maduro 
 export const StandaloneStorefront: React.FC<StandaloneStorefrontProps> = ({
   mode,
   profile,
+  canSwitchViews = false,
+  onSwitchRole,
   onPlaceCustomerOrder,
   onGoToStaffLogin,
 }) => {
@@ -152,6 +156,30 @@ export const StandaloneStorefront: React.FC<StandaloneStorefrontProps> = ({
             <Lock className="w-3.5 h-3.5 text-[#1C5E3A]" /> Acceso Personal
           </button>
         </div>
+
+        {/* 1-Tap Role Switcher Bar ONLY when Owner/Friend is exploring solo */}
+        {canSwitchViews && onSwitchRole && (
+          <div className="max-w-6xl mx-auto mt-2.5 pt-2 border-t border-[#EFECE5] flex items-center gap-1.5 overflow-x-auto text-xs">
+            <span className="text-[11px] font-bold text-[#5C5750] whitespace-nowrap mr-1">Cambiar vista:</span>
+            {([
+              { r: 'dueno', l: 'Dueño (Todo)' },
+              { r: 'cajero', l: 'Cajero' },
+              { r: 'diablero', l: 'Diablero' },
+              { r: 'cliente', l: 'Tienda Clientes' },
+            ] as { r: UserRole; l: string }[]).map((item) => (
+              <button
+                key={item.r}
+                type="button"
+                onClick={() => onSwitchRole(item.r)}
+                className={`px-3 py-1 rounded-lg font-bold whitespace-nowrap cursor-pointer shrink-0 ${
+                  item.r === 'cliente' ? 'bg-[#1C5E3A] text-white' : 'bg-[#EFECE5] hover:bg-[#E5E0D8] text-[#181614]'
+                }`}
+              >
+                {item.l}
+              </button>
+            ))}
+          </div>
+        )}
       </header>
 
       <main className="flex-1 max-w-6xl w-full mx-auto p-4 sm:p-6 space-y-5">

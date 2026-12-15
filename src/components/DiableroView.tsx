@@ -11,13 +11,15 @@ import {
   Send,
   Truck,
 } from 'lucide-react';
-import { BusinessMode, IncomingOrder, ProfileData } from '../types';
+import { BusinessMode, IncomingOrder, ProfileData, UserRole } from '../types';
 import { computeVoicePickCode } from '../utils/format';
 
 interface DiableroViewProps {
   mode: BusinessMode;
   profile: ProfileData;
   staffLabel: string;
+  canSwitchViews?: boolean;
+  onSwitchRole?: (role: UserRole) => void;
   onNudgeActualWeight: (orderId: string, itemIdx: number, delta: number) => void;
   onMarkReadyForCashier: (orderId: string) => void;
   onOpenTicket: (order: IncomingOrder) => void;
@@ -31,6 +33,8 @@ export const DiableroView: React.FC<DiableroViewProps> = ({
   mode,
   profile,
   staffLabel,
+  canSwitchViews = false,
+  onSwitchRole,
   onNudgeActualWeight,
   onMarkReadyForCashier,
   onOpenTicket,
@@ -88,6 +92,30 @@ export const DiableroView: React.FC<DiableroViewProps> = ({
             <LogOut className="w-3.5 h-3.5" /> Salir
           </button>
         </div>
+
+        {/* 1-Tap Role Switcher Bar when exploring solo */}
+        {canSwitchViews && onSwitchRole && (
+          <div className="max-w-5xl mx-auto mt-2.5 pt-2.5 border-t border-white/10 flex items-center gap-1.5 overflow-x-auto text-xs">
+            <span className="text-[11px] font-semibold text-[#D8D2C8] whitespace-nowrap mr-1">Cambiar vista:</span>
+            {([
+              { r: 'dueno', l: 'Dueño (Todo)' },
+              { r: 'cajero', l: 'Cajero' },
+              { r: 'diablero', l: 'Diablero' },
+              { r: 'cliente', l: 'Tienda Clientes' },
+            ] as { r: UserRole; l: string }[]).map((item) => (
+              <button
+                key={item.r}
+                type="button"
+                onClick={() => onSwitchRole(item.r)}
+                className={`px-3 py-1 rounded-lg font-bold whitespace-nowrap cursor-pointer shrink-0 ${
+                  item.r === 'diablero' ? 'bg-[#1C5E3A] text-white' : 'bg-white/10 hover:bg-white/20 text-white'
+                }`}
+              >
+                {item.l}
+              </button>
+            ))}
+          </div>
+        )}
       </header>
 
       <main className="flex-1 max-w-5xl w-full mx-auto p-4 sm:p-6 space-y-5">

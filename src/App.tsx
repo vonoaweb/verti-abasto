@@ -35,6 +35,7 @@ import {
   Product,
   ProfileData,
   StorageZone,
+  UserRole,
 } from './types';
 import { FRESH_META, TARA_DEPOSIT_MXN } from './data/initialData';
 import {
@@ -110,6 +111,19 @@ export function App() {
       // ignore
     }
     return null;
+  });
+
+  const [canSwitchViews, setCanSwitchViews] = useState<boolean>(() => {
+    const initial = loadPersistedData();
+    const params = new URLSearchParams(window.location.search);
+    const vista = params.get('vista');
+    const llave = params.get('llave');
+    if (vista === 'tienda') return false;
+    if (llave) {
+      const matched = matchAccessKey(llave, initial.accessKeys);
+      return matched?.role === 'dueno';
+    }
+    return true;
   });
 
   const [section, setSection] = useState<MainSection>('pos');
@@ -202,10 +216,20 @@ export function App() {
     }
   };
 
-  const handleUnlock = (entry: AccessKeyEntry) => {
+  const handleUnlock = (entry: AccessKeyEntry, allowQuickSwitch: boolean) => {
     setActiveSession(entry);
+    setCanSwitchViews(allowQuickSwitch || entry.role === 'dueno');
     setSection('pos');
     notify(`Bienvenido · Acceso activado: ${entry.label}`);
+  };
+
+  const handleSwitchRole = (targetRole: UserRole) => {
+    const found = appData.accessKeys.find((k) => k.role === targetRole && k.active);
+    if (found) {
+      setActiveSession(found);
+      setSection('pos');
+      notify(`Cambiaste a vista: ${found.label}`);
+    }
   };
 
   // Live counters
@@ -1113,18 +1137,6 @@ export function App() {
         mode={mode}
         accessKeys={appData.accessKeys}
         onUnlock={handleUnlock}
-        onOpenPublicStore={() =>
-          setActiveSession(
-            appData.accessKeys.find((k) => k.role === 'cliente') || {
-              id: 'public-store',
-              role: 'cliente',
-              label: 'Tienda Pública',
-              keyCode: 'TIENDA',
-              pin: '0000',
-              active: true,
-            }
-          )
-        }
       />
     );
   }
@@ -1134,6 +1146,8 @@ export function App() {
       <StandaloneStorefront
         mode={mode}
         profile={profile}
+        canSwitchViews={canSwitchViews}
+        onSwitchRole={handleSwitchRole}
         onPlaceCustomerOrder={handlePlaceCustomerOrder}
         onGoToStaffLogin={handleLogout}
       />
@@ -1147,6 +1161,8 @@ export function App() {
           mode={mode}
           profile={profile}
           staffLabel={activeSession.label}
+          canSwitchViews={canSwitchViews}
+          onSwitchRole={handleSwitchRole}
           onNudgeActualWeight={handleNudgeActualWeight}
           onMarkReadyForCashier={(orderId) => handleApproveOrder(orderId, true, true)}
           onOpenTicket={(ord) => setActiveComandaTicketId(ord.id)}
@@ -1357,6 +1373,39 @@ export function App() {
 
       {/* MAIN COLUMN */}
       <div className="flex-1 min-w-0 flex flex-col">
+        {/* 1-TAP ROLE EXPLORER BAR (Visible for Owner / Solo Explorer — hidden for locked employee links!) */}
+        {canSwitchViews && (
+          <div className="bg-[#181614] text-white px-3 sm:px-6 py-2 flex items-center justify-between gap-2 overflow-x-auto text-xs">
+            <div className="flex items-center gap-1.5 shrink-0">
+              <span className="text-[11px] font-semibold text-[#D8D2C8] whitespace-nowrap mr-1">
+                Cambiar vista en 1 toque:
+              </span>
+              {([
+                { r: 'dueno', l: 'Dueño (Todo)' },
+                { r: 'cajero', l: 'Cajero' },
+                { r: 'diablero', l: 'Diablero' },
+                { r: 'cliente', l: 'Tienda Clientes' },
+              ] as { r: UserRole; l: string }[]).map((item) => (
+                <button
+                  key={item.r}
+                  type="button"
+                  onClick={() => handleSwitchRole(item.r)}
+                  className={`px-2.5 py-1 rounded-lg font-bold whitespace-nowrap cursor-pointer transition ${
+                    activeSession.role === item.r
+                      ? 'bg-[#1C5E3A] text-white'
+                      : 'bg-white/10 hover:bg-white/20 text-white'
+                  }`}
+                >
+                  {item.l}
+                </button>
+              ))}
+            </div>
+            <span className="hidden md:inline text-[11px] text-[#A3E635] font-precision whitespace-nowrap shrink-0">
+              Llave activa: {activeSession.keyCode}
+            </span>
+          </div>
+        )}
+
         <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-[#E5E0D8] px-3 sm:px-6 py-2.5 space-y-2 lg:space-y-0">
           <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2">
             <div className="min-w-0 flex items-center justify-between gap-2">
@@ -1519,6 +1568,13 @@ export function App() {
                   className="px-4 py-2 rounded-xl bg-[#1C5E3A] hover:bg-[#164D2F] text-white text-xs font-bold cursor-pointer"
                 >
                   Guardar nombre
+                </button>
+                <button
+                  type="button"
+                  onClick={handleLoadShowcaseData}
+                  className="px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold cursor-pointer whitespace-nowrap"
+                >
+                  Cargar datos ejemplo
                 </button>
                 <button
                   type="button"
